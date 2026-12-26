@@ -21,7 +21,7 @@
         <b>SUZUKI</b>
         <img hidden alt="Suzuki" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Suzuki_logo_2025.svg/330px-Suzuki_logo_2025.svg.png" onload="this.previousElementSibling.hidden=true; this.hidden=false">
       </div>
-      <span class="version">v.1.0</span>
+      <span class="version">v.1.1</span>
     </div>
     <button id="garage-audio" type="button" aria-pressed="false">Enable audio</button>
     <img class="garage-art" src="serious-fun.webp" alt="Serious Fun">
@@ -145,7 +145,7 @@
       <option value="phone">Phone</option>
       <option value="high">High</option>
     </select>
-    <p id="graphics-status">Phone lowers rendering resolution and updates reflections and shadows less often.</p>
+    <p id="graphics-status">Phone adapts resolution under load. High uses a higher fixed resolution and updates reflections and shadows more often.</p>
     <h3>Controller</h3>
     <p>D-pad or left stick to move · A to select · B to go back.</p>
     <p>Select an action, then press the button or trigger you want to use.</p>
@@ -162,7 +162,7 @@
   </section>
 </dialog>
 <script type="module">
-import('./game.js?v=real1').catch(error=>{
+import('./game.js?v=real11').catch(error=>{
   const note=document.getElementById('error');
   note.hidden=false;
   note.textContent='The game could not load. Refresh the page or upload the complete release.';

@@ -1,6 +1,6 @@
 import {Mesh,multiply} from './render.js?v=100';
-import {makeMaterialPixels} from './real-textures.js';
-import * as s from './real-shaders.js';
+import {makeMaterialPixels} from './real-textures.js?v=real101';
+import * as s from './real-shaders.js?v=real11';
 
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 const unit=v=>{const length=Math.hypot(...v)||1;return v.map(x=>x/length)};
@@ -9,8 +9,8 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const sun=unit([-.58,.43,.69]);
 
 export const presets={
-  phone:{scale:.87,maxPixels:500000,shadow:512,shadowRate:3,range:42,mirror:.35,mirrorRate:3},
-  high:{scale:1.40,maxPixels:1250000,shadow:1024,shadowRate:2,range:58,mirror:.55,mirrorRate:2},
+  phone:{scale:1.35,maxPixels:710000,shadow:640,shadowRate:4,range:42,mirror:.35,mirrorRate:4},
+  high:{scale:1.85,maxPixels:1500000,shadow:1024,shadowRate:2,range:58,mirror:.55,mirrorRate:2},
 };
 
 function camera(eye,target,up){
@@ -93,7 +93,7 @@ export class RealRenderer {
         bloom:program(gl,s.screenVertex,s.bloomFragment),
         composite:program(gl,s.screenVertex,s.compositeFragment),
       };
-      this.tile=this.texture(128,128,makeMaterialPixels(),gl.LINEAR_MIPMAP_LINEAR,true);
+      this.tile=this.texture(256,256,makeMaterialPixels(256),gl.LINEAR_MIPMAP_LINEAR,true);
       gl.generateMipmap(gl.TEXTURE_2D);
       this.neutral=this.texture(1,1,new Uint8Array([0,0,0,255]),gl.NEAREST);
       this.screen=gl.createBuffer();
@@ -102,6 +102,9 @@ export class RealRenderer {
       this.targets={};
       this.calls=[];
       this.frame=0;
+      this.phoneScale=1;
+      this.averageFrame=0;
+      this.lastFrameTime=null;
       this.preset='phone';
       this.attributes=new Set();
     }catch(error){
@@ -180,13 +183,26 @@ export class RealRenderer {
   dispose(mesh){if(mesh) for(const part of mesh.parts) this.gl.deleteBuffer(part.buffer)}
   setPreset(name){
     this.preset=Object.hasOwn(presets,name)?name:'phone';
+    this.phoneScale=1;
+    this.averageFrame=0;
     this.depthVP=null;
     this.reflectVP=null;
   }
   begin(eye,target,fov,sky,roll=0,stage={}){
     const p=presets[this.preset];
     const cw=Math.max(1,this.canvas.clientWidth),ch=Math.max(1,this.canvas.clientHeight);
-    const scale=Math.min(p.scale,Math.sqrt(p.maxPixels/(cw*ch)));
+    const now=performance.now();
+    const dt=now-(this.lastFrameTime??now);
+    this.lastFrameTime=now;
+    if(this.preset==='phone'&&stage.focus&&dt>=4&&dt<180){
+      this.averageFrame=this.averageFrame?this.averageFrame*.94+dt*.06:dt;
+      if(this.frame%90===0){
+        if(this.averageFrame>27) this.phoneScale=Math.max(.77,this.phoneScale-.075);
+        else if(this.averageFrame<18.4) this.phoneScale=Math.min(1,this.phoneScale+.05);
+      }
+    }
+    const scale=Math.min(p.scale,Math.max(1,globalThis.devicePixelRatio??1),Math.sqrt(p.maxPixels/(cw*ch)))*
+      (this.preset==='phone'?this.phoneScale:1);
     const width=Math.max(1,Math.round(cw*scale)),height=Math.max(1,Math.round(ch*scale));
     if(this.canvas.width!==width||this.canvas.height!==height){
       this.canvas.width=width;
@@ -263,6 +279,7 @@ export class RealRenderer {
     this.uniform('sun','uniform3fv',sun);
     this.uniform('garage','uniform1f',Number(this.garage));
     this.uniform('horizon','uniform3fv',this.horizon);
+    this.useTexture('noiseMap',0,this.tile);
     this.fullscreen();
   }
   scene(target,view,clip=-999,reflect=false){
@@ -273,6 +290,7 @@ export class RealRenderer {
     gl.enable(gl.DEPTH_TEST);
     this.use(this.shaders.surface);
     this.uniform('eye','uniform3fv',view.eye);
+    this.uniform('contact','uniform3fv',this.stage.focus??[0,-1000,0]);
     this.uniform('sun','uniform3fv',sun);
     this.uniform('horizon','uniform3fv',this.horizon);
     this.uniform('time','uniform1f',this.time);
@@ -307,7 +325,7 @@ export class RealRenderer {
       gl.clearColor(1,1,1,1);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       this.use(this.shaders.depth);
-      this.geometry(this.depthVP,id=>id!==1&&id!==3&&id!==4);
+      this.geometry(this.depthVP,id=>id!==1&&id!==3&&id!==4&&id!==6);
     }
     const water=this.stage.water;
     if(!water||this.garage||Math.hypot(water.x-this.view.eye[0],water.z-this.view.eye[2])>72){
@@ -367,8 +385,12 @@ export function makeWoodlandWater(track,circuit){
     const middle=ring(i,5.65), middleNext=ring(i+1,5.65);
     middle[1]=(middle[1]+y)*.5;
     middleNext[1]=(middleNext[1]+y)*.5;
-    bank.quad(outer,outerNext,middleNext,middle,0x586744,.90+.10*Math.sin(i*2));
-    bank.quad(middle,middleNext,b,a,0x615641,.91+.08*Math.cos(i));
+    bank.quad(outer,middle,middleNext,outerNext,0x586744,.90+.10*Math.sin(i*2));
+    bank.quad(middle,a,b,middleNext,0x615641,.91+.08*Math.cos(i));
+    if(i%5===0){
+      const stone=ring(i,5.74), size=.095+.045*(i%3);
+      bank.ellipsoid(stone[0],(stone[1]+y)*.5,stone[2],size*1.6,size*.55,size*.92,0x716e5c,6,3);
+    }
   }
   return {x,y,z,surface,bank};
 }

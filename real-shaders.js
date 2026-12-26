@@ -8,13 +8,19 @@ export const skyFragment = `
 precision highp float;
 varying vec2 uv;
 uniform vec3 right,up,back,horizon,sun;
+uniform sampler2D noiseMap;
 uniform vec2 spread;
 uniform float garage;
 void main(){
   vec2 screen=(uv*2.-1.)*spread;
   vec3 ray=normalize(right*screen.x+up*screen.y-back);
   float high=clamp(ray.y,0.,1.);
-  vec3 tint=mix(horizon*1.32,vec3(.17,.43,.75),pow(high,.48));
+  vec3 tint=mix(horizon*vec3(.72,.82,.94),vec3(.11,.25,.53),pow(high,.49));
+  vec2 panorama=ray.xz*(.38/(max(high,.0)+.16));
+  float cloud=texture2D(noiseMap,panorama*.68+vec2(.43,.87)).a*.73+
+    texture2D(noiseMap,panorama*1.88+vec2(.71,.28)).a*.27;
+  float cloudEdge=smoothstep(.48,.72,cloud)*smoothstep(.008,.11,high);
+  tint=mix(tint,mix(vec3(.47,.52,.57),vec3(.96,.99,1.),smoothstep(.5,.73,cloud)),cloudEdge);
   float towards=max(0.,dot(ray,sun));
   tint+=vec3(.48,.25,.09)*pow(towards,13.);
   tint+=vec3(2.1,1.68,1.15)*smoothstep(.99965,.99990,towards);
@@ -48,7 +54,7 @@ void main(){
   point=w.xyz;
   normalWorld=mat3(model)*normal;
   colour=color;
-  lightPoint=lightVP*w;
+  lightPoint=lightVP*vec4(w.xyz+normalize(normalWorld+vec3(0.,.0001,0.))*.065,1.);
   mirrorPoint=mirrorVP*w;
   gl_Position=vp*w;
 }
@@ -57,7 +63,7 @@ void main(){
 export const surfaceFragment = `
 precision highp float;
 uniform sampler2D materialMap,shadowMap,mirror;
-uniform vec3 eye,sun,horizon;
+uniform vec3 eye,sun,horizon,contact;
 uniform float time,clipHeight,shadowTexel,shadowEnabled,reflectionEnabled,garage;
 uniform int material;
 varying vec3 point,normalWorld,colour;
@@ -70,14 +76,14 @@ float visibility(float ndl){
   if(shadowEnabled<.5) return 1.;
   vec3 s=lightPoint.xyz*.5+.5;
   if(s.x<.015||s.y<.015||s.x>.985||s.y>.985||s.z>1.||s.z<0.) return 1.;
-  float depth=s.z-(.0016+.002*(1.-ndl));
+  float depth=s.z-(.0026+.0022*(1.-ndl));
   float t=shadowTexel*1.45;
   float amount=shadowTap(s.xy,depth)*.20;
   amount+=shadowTap(s.xy+vec2(-t,-t),depth)*.20;
   amount+=shadowTap(s.xy+vec2(-t,t),depth)*.20;
   amount+=shadowTap(s.xy+vec2(t,-t),depth)*.20;
   amount+=shadowTap(s.xy+vec2(t,t),depth)*.20;
-  return mix(.40,1.,amount);
+  return mix(.30,1.,amount);
 }
 vec3 atmosphere(vec3 radiance,vec3 ray,float dist){
   if(garage>.5) return radiance;
@@ -90,9 +96,9 @@ vec3 atmosphere(vec3 radiance,vec3 ray,float dist){
     float cloud=texture2D(materialMap,p.xz*.003+vec2(time*.003,-time*.002)).a;
     amount+=exp(-max(p.y+3.,0.)*.065)*mix(.50,1.30,cloud);
   }
-  float fog=1.-exp(-lengthRay*amount*.00225);
+  float fog=1.-exp(-max(0.,lengthRay-13.)*amount*.00083);
   float forward=pow(max(0.,dot(ray,sun)),5.);
-  vec3 scatter=horizon*vec3(.74,.88,1.02)+vec3(.38,.22,.09)*forward;
+  vec3 scatter=horizon*vec3(.61,.70,.77)+vec3(.23,.16,.09)*forward;
   return mix(radiance,scatter,fog);
 }
 void main(){
@@ -124,36 +130,59 @@ void main(){
     radiance=mix(bed,reflected*.82,.12+.74*edge)+glint*vec3(1.,.84,.58);
   }else if(material==1){
     radiance=colourLinear*3.4+vec3(.07,.14,.22);
+  }else if(material==6){
+    float angle=.65+.35*max(0.,dot(raw,view));
+    radiance=colourLinear*vec3(3.40,1.76,1.28)*angle;
   }else{
     vec3 tangent=normalize(cross(abs(raw.y)>.75?vec3(0.,0.,1.):vec3(0.,1.,0.),raw));
     vec3 bitangent=cross(raw,tangent);
-    vec2 tile=vec2(dot(point,tangent),dot(point,bitangent));
+    vec2 tile=abs(raw.y)>.75?vec2(point.x,-point.z):vec2(dot(point,tangent),dot(point,bitangent));
     bool world=material==2;
     float scale=world?.86:1.45;
     vec4 map=texture2D(materialMap,tile*scale);
     vec4 large=texture2D(materialMap,tile*.095);
     float nearDetail=1.-smoothstep(22.,world?78.:43.,dist);
-    float strength=(world?.56:.22)*nearDetail;
+    float strength=(world?.75:.19)*nearDetail;
     vec2 bump=(map.rg*2.-1.)*strength;
     vec3 n=normalize(raw+tangent*bump.x+bitangent*bump.y);
     float foliage=world?smoothstep(.025,.08,colour.g-max(colour.r,colour.b)):0.;
     float road=world?smoothstep(.035,.12,colour.r-colour.g)*smoothstep(.58,.86,raw.y):0.;
     float textureLight=mix(.76,1.20,large.a)*mix(1.,mix(.63,1.27,map.a),nearDetail*(world?1.:.45));
-    vec3 albedo=colourLinear*textureLight*mix(1.12,1.22,road);
+    float stone=texture2D(materialMap,tile*4.2).a;
+    float grit=mix(.57,1.32,smoothstep(.31,.70,stone));
+    textureLight*=mix(1.,grit,road*nearDetail*.70);
+    vec3 albedo=colourLinear*textureLight*mix(1.03,.78,road);
+    albedo*=mix(vec3(1.),vec3(1.02,.91,.81),road);
     float roughness=clamp(mix(world?.57:.31,world?.95:.79,map.b)-road*.08,.22,.98);
+    float clearCoat=material==0?smoothstep(.50,.78,colour.r)*smoothstep(.28,.51,colour.g)*
+      smoothstep(.17,.41,colour.r-colour.b):0.;
+    if(material==5) roughness=mix(.27,.48,map.b);
+    roughness=mix(roughness,.24,clearCoat*.8);
     // Material/cavity AO from the procedural height field, facing and near-ground contact.
     float ao=mix(.54,1.,smoothstep(.22,.74,map.a));
     ao=mix(1.,ao,(world?.66:.36)*nearDetail);
     ao*=mix(.73,1.,smoothstep(-.28,.79,n.y));
     float ndl=max(0.,dot(n,sun));
     float sh=visibility(ndl);
-    float hemi=.34+.44*max(0.,n.y);
+    if(world&&garage<.5){
+      vec2 local=(point.xz-contact.xz-vec2(.12,-.17))*vec2(1.95,1.18);
+      float grounding=(1.-smoothstep(.25,1.18,length(local)))*smoothstep(.33,.90,raw.y)*
+        (1.-smoothstep(.08,.38,abs(point.y-contact.y)));
+      ao*=1.-grounding*.48;
+      sh*=1.-grounding*.38;
+    }
+    float hemi=.27+.39*max(0.,n.y);
     float spec=pow(max(0.,dot(n,normalize(view+sun))),mix(92.,8.,roughness))*(1.-roughness)*.51;
     float rim=pow(1.-max(0.,dot(n,view)),3.)*(world?.06:.25);
     float scatter=foliage*pow(max(0.,dot(view,-sun)),2.)*(.38+.62*max(0.,dot(-n,sun)));
+    float envFacing=clamp(reflect(-view,n).y,0.,1.);
+    vec3 env=mix(vec3(.23,.20,.14),horizon*.71,envFacing);
+    float metallic=material==5?.62:0.;
     radiance=albedo*(vec3(.80,.94,1.08)*hemi*ao+vec3(1.42,1.16,.79)*ndl*sh)
       +vec3(1.,.85,.61)*spec*sh+vec3(.35,.59,.80)*rim*.30
-      +albedo*vec3(1.20,1.03,.32)*scatter*.77;
+      +albedo*vec3(1.20,1.03,.32)*scatter*.77
+      +env*metallic*(.17+rim*.34)*(1.-roughness)
+      +vec3(1.,.89,.67)*pow(max(0.,dot(n,normalize(view+sun))),95.)*clearCoat*.56*sh;
     float marker=world?smoothstep(.08,.23,colour.b-max(colour.g,colour.r)):0.;
     radiance+=vec3(.08,.58,1.6)*marker*smoothstep(.46,.8,colour.b)*1.8;
   }
@@ -170,7 +199,7 @@ uniform vec2 stepUV;
 uniform float extract;
 vec3 sampleGlow(vec2 p){
   vec3 c=texture2D(source,p).rgb;
-  if(extract>.5) c*=smoothstep(.28,.70,max(c.r,max(c.g,c.b)));
+  if(extract>.5) c*=smoothstep(.39,.74,max(c.r,max(c.g,c.b)));
   return c;
 }
 void main(){
@@ -189,7 +218,7 @@ vec3 acesFilm(vec3 x){
   return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);
 }
 void main(){
-  vec3 light=(texture2D(scene,uv).rgb+texture2D(glow,uv).rgb*.38)*4.;
+  vec3 light=(texture2D(scene,uv).rgb+texture2D(glow,uv).rgb*.22)*4.;
   vec3 rgb=pow(acesFilm(light*.98),vec3(1./2.2));
   float crop=smoothstep(.37,.78,length((uv-.5)*vec2(.94,1.)));
   gl_FragColor=vec4(rgb*(1.-crop*.17),1.);

@@ -1,7 +1,7 @@
 import {Renderer,Mesh,colour,pose,mix,clamp} from './render.js?v=100';
 import {fitViewport} from './viewport.js?v=100';
-import {tracks as fullTracks,makeTrack} from './tracks.js?v=100';
-import {vehicles,buildVehicle} from './vehicles.js?v=100';
+import {tracks as fullTracks,makeTrack} from './tracks.js?v=real11';
+import {vehicles,buildVehicle} from './vehicles.js?v=real11';
 import {RideSound} from './sound.js?v=104';
 import {Leaderboard,riderName} from './leaderboard.js?v=real1';
 import {TouchRide,protectRideSurface} from './touch.js?v=100';
@@ -13,7 +13,7 @@ import {makeCones,stepCones,buildConeMarkers,drawCones,CONE_PENALTY} from './con
 import {buildClouds} from './sky.js?v=real1';
 import {RaceController,actions,buttonName,navigateMenu} from './controller.js?v=100';
 
-import {RealRenderer,makeWoodlandWater} from './real-renderer.js?v=real1';
+import {RealRenderer,makeWoodlandWater} from './real-renderer.js?v=real11';
 
 const tracks=fullTracks.filter(track=>track.id==='forest');
 const el=id=>document.getElementById(id);
@@ -709,7 +709,7 @@ function render(now,dt,behind=false){
     cam[1]=Math.max(cam[1],track().height(cam[0],cam[2])+1.35);
   } else eye=null;
   renderer.begin(cam,target,fov,colour(track().sky),cockpit?s.lean*.24:0,{focus:[s.x,ground,s.z],water});
-  renderer.draw(cloudMesh);
+  if(!realGraphics) renderer.draw(cloudMesh);
   renderer.draw(trackMesh);
   if(water){renderer.draw(water.bank);renderer.draw(water.surface);}
   drawSpectators(renderer,peopleMesh,circuit.spectators,s,track().height,now);
@@ -769,7 +769,7 @@ try{
     shadowShape.tri([0,0,0],point(i),point(i+1),0x32342e);
   }
   shadow=renderer.upload(shadowShape,4);
-  cloudMesh=buildClouds(renderer);
+  if(!realGraphics) cloudMesh=buildClouds(renderer);
   peopleMesh=buildSpectators(renderer);
   coneMarkers=buildConeMarkers(renderer);
   buildCircuit();selectVehicle(0);
