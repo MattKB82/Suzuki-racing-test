@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Serious-Fun-Real | Suzuki GB</title>
+<meta name="theme-color" content="#101f22">
+<meta name="apple-mobile-web-app-title" content="Serious-Fun-Real">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=real1">
+</head>
+<body>
+<div id="game-viewport">
+<div id="game-ui">
+<div id="garage">
+  <header>
+    <div class="brand">
+      <div class="brand-mark brand-suzuki">
+        <b>SUZUKI</b>
+        <img hidden alt="Suzuki" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Suzuki_logo_2025.svg/330px-Suzuki_logo_2025.svg.png" onload="this.previousElementSibling.hidden=true; this.hidden=false">
+      </div>
+      <span class="version">v.1.0</span>
+    </div>
+    <button id="garage-audio" type="button" aria-pressed="false">Enable audio</button>
+    <img class="garage-art" src="serious-fun.webp" alt="Serious Fun">
+  </header>
+  <main id="garage-content">
+    <div class="intro">
+      <p class="overline">Designed by Suzuki GB</p>
+      <h1>Serious-Fun-Real</h1>
+    </div>
+    <div class="garage-selection">
+      <div class="course-picker">
+        <label id="track-label" for="tracks">Course</label>
+        <select id="tracks" aria-describedby="circuit-meta" disabled></select>
+        <p id="circuit-meta" class="circuit-meta">Gravel · 7 checkpoints</p>
+      </div>
+      <div class="bike-picker">
+        <label id="vehicle-label" for="vehicles">Bike</label>
+        <select id="vehicles"></select>
+      </div>
+      <div class="bike-specs">
+        <p id="vehicle-note"></p>
+        <dl id="vehicle-stats" class="vehicle-stats" aria-label="In-game vehicle ratings"></dl>
+      </div>
+    </div>
+    <div id="bike-preview" role="img" aria-label="Bike and rider preview">
+      <div id="world"></div>
+    </div>
+    <div class="garage-entry">
+    <div class="outfit" role="group" aria-label="Rider outfit">
+      <button id="rider-kit" type="button"></button>
+      <button id="rider-helmet" type="button"></button>
+    </div>
+    <form id="entry">
+      <label for="rider-name">Rider name</label>
+      <input id="rider-name" name="rider-name" maxlength="24" placeholder="Enter a name or nickname" autocomplete="nickname" required>
+      <p id="name-error" role="alert" hidden>Use up to 24 letters, numbers or simple punctuation.</p>
+      <div class="garage-actions">
+        <button id="start" class="primary" disabled><span id="start-label">Start Time Trial</span> <span aria-hidden="true">↗</span></button>
+        <button id="open-board" type="button">Leaderboard</button>
+        <button id="open-options" type="button">Options</button>
+      </div>
+    </form>
+    <p id="graphics-warning" hidden>Standard graphics active</p>
+    <p id="error" role="alert" hidden></p>
+    <div id="track-info">
+      <div class="score-pair">
+        <div class="best">YOUR BEST <strong id="garage-best">—</strong></div>
+        <div class="best"><span id="overall-label">OVERALL BEST</span> <strong id="overall-best">—</strong></div>
+      </div>
+      <p id="garage-board-status"></p>
+    </div>
+    </div>
+  </main>
+</div>
+<div id="hud" hidden>
+  <div class="hud-top">
+  <div class="timing glass"><p class="overline" id="session-label"></p><div id="lap-time">—</div><div class="splits"><span>LAST <b id="last-time">—</b></span><span>SESSION BEST <b id="best-time">—</b></span></div><p id="gate"></p><progress id="checkpoints" max="7" value="0" aria-label="Checkpoints cleared"></progress><p id="penalty" hidden></p></div>
+  <button id="track-reset" type="button"><span class="reset-desktop">Hold to reset to track</span><span class="reset-touch">Reset to Track</span> <small id="reset-cost">+5 s</small></button>
+  <div class="hud-right">
+    <div class="hud-actions"><button id="sound" type="button" aria-pressed="false">Mute</button><button id="pause" type="button" aria-label="Pause">Pause</button></div>
+    <div class="hud-navigation"><canvas id="map" width="180" height="130" aria-label="Circuit map"></canvas><button id="touch-camera" type="button">Camera</button></div>
+  </div>
+  </div>
+  <div id="notice" aria-live="polite"></div>
+  <div id="auto-reset" class="glass" hidden>
+    <strong id="auto-reset-count"></strong>
+    <small id="auto-reset-hint"></small>
+  </div>
+  <div class="hud-bottom">
+  <div class="hud-stats">
+  <div class="drift glass"><p class="overline">STYLE POINTS</p><strong id="points">0</strong><div id="slide"></div></div>
+  <div class="speed glass"><div><strong id="mph">0</strong><small>MPH</small></div><div><strong id="gear">1</strong><small>GEAR</small></div><div id="rpm"></div></div>
+  </div>
+  <div class="controls">WASD / arrows · Hold brake to reverse · Space drift · C camera · Hold R to reset · F restart · Esc pause</div>
+  <div id="touch-pads" hidden>
+    <div class="steer-buttons" role="group" aria-label="Steering">
+      <button type="button" data-control="left" aria-label="Steer left">◀</button>
+      <button type="button" data-control="right" aria-label="Steer right">▶</button>
+    </div>
+    <div class="drive-buttons" role="group" aria-label="Throttle, brake and drift">
+      <button type="button" data-control="drift">Drift</button>
+      <div class="pedals">
+        <button type="button" data-control="gas">Gas</button>
+        <button type="button" data-control="brake">Brake</button>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+<div id="overlay" hidden>
+  <div class="pause-panel glass">
+    <p class="overline" id="pause-title">WOODLAND TIME TRIAL</p><h2>Paused</h2>
+    <p>Session best <strong id="session-best">—</strong></p>
+    <p id="submit-status" role="status"></p>
+    <p class="touch-help">Hold either arrow to steer. Gas, Brake and Drift work independently and can be held together.</p>
+    <p id="pause-rules"></p>
+    <button id="resume" class="primary">Resume <span>↗</span></button>
+    <div class="pause-actions"><button id="restart" type="button">Restart Time Trial</button><button id="pause-options" type="button">Options</button><button id="quit" type="button">Back to garage</button></div>
+  </div>
+</div>
+</div>
+</div>
+<dialog id="leaderboard" aria-labelledby="board-title">
+  <section class="board-panel">
+    <h2 id="board-title">Leaderboard</h2>
+    <div id="board-tracks" class="track-choices track-select" role="group" aria-label="Leaderboard course"></div>
+    <div id="board-bikes" class="vehicle-choices"></div>
+    <button id="board-previous" type="button" aria-pressed="false" hidden>View previous layout</button>
+    <p id="board-status" role="status"></p>
+    <p id="board-personal"></p>
+    <table><thead><tr><th scope="col">Rank</th><th scope="col">Rider</th><th scope="col">Best time</th></tr></thead><tbody id="board-rows"></tbody></table>
+    <button id="close-board" type="button">Back to garage</button>
+  </section>
+</dialog>
+<dialog id="options" aria-labelledby="options-title">
+  <section class="board-panel">
+    <h2 id="options-title">Options</h2>
+    <h3>Graphics</h3>
+    <label for="graphics-quality" class="graphics-label">Quality preset</label>
+    <select id="graphics-quality">
+      <option value="phone">Phone</option>
+      <option value="high">High</option>
+    </select>
+    <p id="graphics-status">Phone lowers rendering resolution and updates reflections and shadows less often.</p>
+    <h3>Controller</h3>
+    <p>D-pad or left stick to move · A to select · B to go back.</p>
+    <p>Select an action, then press the button or trigger you want to use.</p>
+    <dl id="controller-bindings"></dl>
+    <p id="binding-status" role="status"></p>
+    <button id="steering-stick" type="button">Steering · Left stick</button>
+    <button id="default-bindings" type="button">Restore defaults</button>
+    <h3>Keyboard</h3>
+    <p>WASD or arrows to ride · hold brake to reverse · Space to drift · C for camera · B to look back · hold R to reset · F to restart · Esc to pause.</p>
+    <h3>Touch</h3>
+    <p>Hold Left or Right to steer. Gas, Brake and Drift can be held together. Tap Camera or Reset on the HUD. Quick restart is in Pause.</p>
+    <button id="toggle-touch" type="button" aria-pressed="true">Touch controls · Shown</button>
+    <button id="close-options" type="button">Back</button>
+  </section>
+</dialog>
+<script type="module">
+import('./game.js?v=real1').catch(error=>{
+  const note=document.getElementById('error');
+  note.hidden=false;
+  note.textContent='The game could not load. Refresh the page or upload the complete release.';
+  console.error(error);
+});
+</script>
+</body></html>
